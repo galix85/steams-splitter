@@ -48,3 +48,22 @@ def test_una_entrada_mala_no_detiene_las_demas(tmp_path, monkeypatch):
     assert cli.main([str(tmp_path / "mal.wav"), str(tmp_path / "bien.wav"),
                      "-o", str(tmp_path / "s")]) == 1
     assert (tmp_path / "s" / "bien" / "voz.wav").exists()
+
+
+def test_bateria_recibe_el_stem_de_la_fase_1(tmp_path, monkeypatch):
+    import numpy as np
+    import soundfile as sf
+
+    from separador import bateria
+
+    sf.write(tmp_path / "a.mp3", np.zeros((4410, 2)), 44_100)
+    stem = torch.full((2, 10), 0.25)
+    monkeypatch.setattr(demezcla, "cargar_modelo", lambda nombre: nombre)
+    monkeypatch.setattr(demezcla, "separar", lambda *a: {"bateria": stem, "voz": stem * 0})
+    monkeypatch.setattr(bateria, "cargar_modelo", lambda equipo: "motor")
+    recibido = []
+    monkeypatch.setattr(bateria, "separar",
+                        lambda motor, onda: recibido.append(onda) or {"bombo": onda})
+    assert cli.main([str(tmp_path / "a.mp3"), "-o", str(tmp_path / "s"), "--bateria"]) == 0
+    assert torch.equal(recibido[0], stem)
+    assert (tmp_path / "s" / "a" / "bateria" / "bombo.wav").exists()

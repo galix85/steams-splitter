@@ -32,7 +32,7 @@ def test_rechaza_un_sha256_distinto_y_no_deja_restos(origen):
 
 
 def test_todos_los_pesos_llevan_sha256_completo():
-    for ficheros in pesos.DEMUCS.values():
+    for ficheros in (*pesos.DEMUCS.values(), pesos.DRUMSEP):
         for f in ficheros:
             assert len(f.sha256) == 64 and int(f.sha256, 16) >= 0
             assert f.url.startswith("https://")

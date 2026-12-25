@@ -9,7 +9,7 @@ from pathlib import Path
 # Debe fijarse antes de importar torch
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from . import __version__, audio, demezcla, dispositivo, pesos  # noqa: E402
+from . import __version__, audio, bateria, demezcla, dispositivo, pesos  # noqa: E402
 
 
 def crear_parser() -> argparse.ArgumentParser:
@@ -24,6 +24,8 @@ def crear_parser() -> argparse.ArgumentParser:
                        help="htdemucs_6s: 6 stems (por defecto). htdemucs_ft: 4 stems")
     grupo.add_argument("--comparar", action="store_true",
                        help="ejecuta los dos modelos, cada uno en su subcarpeta")
+    parser.add_argument("--bateria", action="store_true",
+                        help="separa además la batería en bombo, caja, toms, hi-hat, ride y crash")
     parser.add_argument("--dispositivo", choices=dispositivo.OPCIONES, default="auto")
     parser.add_argument("--pasadas", type=int, default=1, choices=range(0, 11), metavar="N",
                         help="pasadas desplazadas de Demucs: más es algo mejor y más lento")
@@ -31,7 +33,7 @@ def crear_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _procesar(cancion, destino, modelo, equipo, args) -> None:
+def _procesar(cancion, destino, modelo, separador_bateria, equipo, args) -> None:
     onda = audio.cargar(cancion)
     inicio = time.perf_counter()
     stems = demezcla.separar(modelo, onda, equipo, args.pasadas)
@@ -40,6 +42,13 @@ def _procesar(cancion, destino, modelo, equipo, args) -> None:
     segundos = onda.shape[1] / audio.FRECUENCIA
     print(f"  {destino}: {segundos:.1f} s de audio en {time.perf_counter() - inicio:.1f} s "
           f"({equipo})")
+
+    if separador_bateria is None:
+        return
+    inicio = time.perf_counter()
+    for nombre, pieza in bateria.separar(separador_bateria, stems["bateria"]).items():
+        audio.guardar(pieza, destino / "bateria" / f"{nombre}.wav")
+    print(f"  {destino / 'bateria'}: batería separada en {time.perf_counter() - inicio:.1f} s")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -61,6 +70,7 @@ def main(argv: list[str] | None = None) -> int:
     elegidos = demezcla.MODELOS if args.comparar else (args.modelo,)
     fallos = 0
     try:
+        separador_bateria = bateria.cargar_modelo(equipo) if args.bateria else None
         for nombre_modelo in elegidos:
             modelo = demezcla.cargar_modelo(nombre_modelo)
             for cancion in args.canciones:
@@ -68,7 +78,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.comparar:
                     destino = destino / nombre_modelo
                 try:
-                    _procesar(cancion, destino, modelo, equipo, args)
+                    _procesar(cancion, destino, modelo, separador_bateria, equipo, args)
                 except audio.ErrorDeAudio as error:
                     print(f"Error: {error}", file=sys.stderr)
                     fallos += 1

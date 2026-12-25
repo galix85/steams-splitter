@@ -52,6 +52,20 @@ DEMUCS: dict[str, tuple[Fichero, ...]] = {
 }
 
 
+# El alojamiento original (github.com/jarredou/models) ya no existe: esta es la
+# copia que publica el paquete mdxnet-infer. Ver README, "Modelos y licencias".
+_DRUMSEP_URL = (
+    "https://github.com/openmirlab/mdxnet-infer/releases/download/weights-drumsep-v1/"
+    "aufr33-jarredou_DrumSep_model_mdx23c_ep_141_sdr_10.8059"
+)
+DRUMSEP = (
+    Fichero(f"{_DRUMSEP_URL}.ckpt",
+            "d2a4aa53eb584d21eead358a4e66d1882ad182911be018f052b5da73be9096d0"),
+    Fichero(f"{_DRUMSEP_URL}.yaml",
+            "17d1649a227f841165bdb4c11a42082898192a1ea3ceab7e7e0b9293d6589dd6"),
+)
+
+
 def carpeta_cache() -> Path:
     propia = os.environ.get("SEPARADOR_CACHE")
     return Path(propia).expanduser() if propia else Path.home() / ".cache" / "separador"

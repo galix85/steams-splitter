@@ -41,3 +41,12 @@ def test_fase1_con_30_segundos(datos, tmp_path, modelo, esperados):
     assert _correlacion(sum(stems.values()), mezcla) > 0.95
     bateria = pistas(30.0)["bateria"]
     assert _correlacion(stems["bateria"], np.stack([bateria, bateria])) > 0.8
+
+
+def test_fase2_bombo_y_caja(datos, tmp_path):
+    assert cli.main([str(datos / "stems" / "bateria.wav"), "-o", str(tmp_path), "--bateria"]) == 0
+    salida = tmp_path / "bateria" / "bateria"
+    piezas = {p.stem: _leer(p) for p in salida.glob("*.wav")}
+    assert set(piezas) == {"bombo", "caja", "toms", "hihat", "ride", "crash"}
+    bombo = _leer(datos / "piezas" / "bombo.wav")
+    assert _correlacion(piezas["bombo"], bombo) > 0.8

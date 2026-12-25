@@ -1,0 +1,35 @@
+[project]
+name = "separador"
+version = "0.1.0"
+description = "Separa una canción en sus partes (stems), en local"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "demucs==4.1.0",
+    "julius",
+    "numpy",
+    "soundfile",
+    "torch>=2.8 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+    # Mac Intel: PyTorch dejó de publicar versiones después de la 2.2
+    "torch>=2.2,<2.3 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "tqdm",
+]
+
+[project.scripts]
+separar = "separador.cli:main"
+
+[dependency-groups]
+dev = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/separador"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["modelos: usa los modelos reales (descarga pesos, tarda)"]
+addopts = "-m 'not modelos'"

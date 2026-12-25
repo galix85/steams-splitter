@@ -9,7 +9,7 @@ from pathlib import Path
 # Debe fijarse antes de importar torch
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from . import __version__, audio, bateria, demezcla, dispositivo, pesos  # noqa: E402
+from . import __version__, audio, bateria, bateria_dsp, demezcla, dispositivo, pesos  # noqa: E402
 
 
 def crear_parser() -> argparse.ArgumentParser:
@@ -26,6 +26,9 @@ def crear_parser() -> argparse.ArgumentParser:
                        help="ejecuta los dos modelos, cada uno en su subcarpeta")
     parser.add_argument("--bateria", action="store_true",
                         help="separa además la batería en bombo, caja, toms, hi-hat, ride y crash")
+    parser.add_argument("--metodo-bateria", choices=("drumsep", "dsp"), default="drumsep",
+                        help="drumsep: modelo de IA, 6 piezas (por defecto). dsp: opción B "
+                             "sin IA ni pesos, 5 piezas. Implica --bateria")
     parser.add_argument("--dispositivo", choices=dispositivo.OPCIONES, default="auto")
     parser.add_argument("--pasadas", type=int, default=1, choices=range(0, 11), metavar="N",
                         help="pasadas desplazadas de Demucs: más es algo mejor y más lento")
@@ -46,9 +49,20 @@ def _procesar(cancion, destino, modelo, separador_bateria, equipo, args) -> None
     if separador_bateria is None:
         return
     inicio = time.perf_counter()
-    for nombre, pieza in bateria.separar(separador_bateria, stems["bateria"]).items():
-        audio.guardar(pieza, destino / "bateria" / f"{nombre}.wav")
-    print(f"  {destino / 'bateria'}: batería separada en {time.perf_counter() - inicio:.1f} s")
+    carpeta = destino / ("bateria" if args.metodo_bateria == "drumsep" else "bateria_dsp")
+    for nombre, pieza in separador_bateria(stems["bateria"]).items():
+        audio.guardar(pieza, carpeta / f"{nombre}.wav")
+    print(f"  {carpeta}: batería separada en {time.perf_counter() - inicio:.1f} s")
+
+
+def _separador_de_bateria(args, equipo):
+    """Devuelve la función que separa la batería, o None si no se ha pedido."""
+    if args.metodo_bateria == "dsp":
+        return bateria_dsp.separar
+    if not args.bateria:
+        return None
+    motor = bateria.cargar_modelo(equipo)
+    return lambda onda: bateria.separar(motor, onda)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -70,7 +84,7 @@ def main(argv: list[str] | None = None) -> int:
     elegidos = demezcla.MODELOS if args.comparar else (args.modelo,)
     fallos = 0
     try:
-        separador_bateria = bateria.cargar_modelo(equipo) if args.bateria else None
+        separador_bateria = _separador_de_bateria(args, equipo)
         for nombre_modelo in elegidos:
             modelo = demezcla.cargar_modelo(nombre_modelo)
             for cancion in args.canciones:

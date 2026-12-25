@@ -25,7 +25,7 @@ import torch
 sys.path.insert(0, str(Path(__file__).parent))
 from audio_sintetico import escribir  # noqa: E402
 
-from separador import audio, bateria, demezcla, dispositivo  # noqa: E402
+from separador import audio, bateria, bateria_dsp, demezcla, dispositivo  # noqa: E402
 
 SILENCIO = 1e-6  # potencia media: por debajo de -60 dBFS no hay nada que medir
 
@@ -115,12 +115,23 @@ def medir_bateria(equipo):
     motor = bateria.cargar_modelo(equipo)
     stem = demezcla.separar(demezcla.cargar_modelo(demezcla.MODELO_POR_DEFECTO),
                             mezcla, equipo)["bateria"]
-    total = {}
+    # la opción B no distingue ride de crash: se comparan los dos métodos con "platos"
+    def juntar_platos(piezas):
+        if "ride" in piezas:
+            piezas["platos"] = piezas.pop("ride") + piezas.pop("crash")
+        return piezas
+
+    refs = juntar_platos(refs)
+    metodos = {"drumsep": lambda x: bateria.separar(motor, x), "dsp": bateria_dsp.separar}
     for variante, entrada in (("fase 2 sola", solo), ("fases 1+2", stem)):
-        est = {k: v.numpy() for k, v in bateria.separar(motor, entrada).items()}
-        total[variante] = {}
-        medir(refs, est, total[variante])
-    tabla("Batería sintética, 30 s (dB)", total)
+        total = {}
+        for metodo, separar in metodos.items():
+            inicio = time.perf_counter()
+            est = juntar_platos({k: v.numpy() for k, v in separar(entrada).items()})
+            print(f"{metodo}, {variante}: {time.perf_counter() - inicio:.1f} s")
+            total[metodo] = {}
+            medir(refs, est, total[metodo])
+        tabla(f"Batería sintética, 30 s, {variante} (dB)", total)
 
 
 if __name__ == "__main__":

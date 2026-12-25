@@ -53,6 +53,33 @@ porque no disponemos de grabaciones reales con las piezas por separado.
   Los platos sintéticos son ruido filtrado, así que **esto no permite saber cómo
   se comporta con platos reales**. Falta medirlo o, al menos, escucharlo.
 
+## Batería: DrumSep frente a la opción B
+
+Mismo audio sintético. Para comparar, `ride` y `crash` de DrumSep se suman en
+"platos", porque la opción B no los distingue.
+
+| Pieza (fase 2 sola) | SDR DrumSep | SIR DrumSep | SDR opción B | SIR opción B |
+|---|---|---|---|---|
+| bombo | 38,7 | 48,9 | 6,4 | 33,1 |
+| caja | 2,0 | 17,3 | 4,0 | 9,2 |
+| toms | -1,8 | -1,0 | -5,0 | -1,6 |
+| hi-hat | 1,2 | 5,2 | 10,6 | 33,4 |
+| platos | 6,0 | 20,3 | 1,6 | 19,5 |
+
+| Pieza (fases 1+2) | SDR DrumSep | SIR DrumSep | SDR opción B | SIR opción B |
+|---|---|---|---|---|
+| bombo | 14,6 | 48,6 | 5,8 | 36,3 |
+| caja | 2,8 | 19,3 | 2,9 | 7,2 |
+| toms | -0,6 | 0,4 | -4,6 | -1,7 |
+| hi-hat | 1,1 | 4,9 | 7,3 | 29,3 |
+| platos | 5,9 | 26,4 | 1,6 | 19,5 |
+
+- Sumados como "platos", DrumSep separa bien los platos: el problema de la tabla
+  anterior es sobre todo que confunde ride con crash.
+- Las bandas de la opción B se eligieron a mano y este audio sintético es sencillo,
+  así que es probable que con grabaciones reales salga peor.
+- Tiempo de 30 s: DrumSep ~21 s (MPS), opción B ~1 s (CPU).
+
 ## Cómo repetirlo
 
 ```bash

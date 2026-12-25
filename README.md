@@ -8,6 +8,7 @@ sin servicios de pago. Tus canciones no salen de tu equipo.
   ([Demucs](https://github.com/adefossez/demucs)).
 - **Fase 2 (opcional):** la batería en bombo, caja, toms, hi-hat, ride y crash
   (DrumSep, mediante [mdxnet-infer](https://github.com/openmirlab/mdxnet-infer)).
+  Hay una [opción B sin IA ni pesos](#batería-opción-b-sin-ia).
 
 Entrada en **WAV, MP3 o FLAC**. Salida en WAV.
 
@@ -40,7 +41,8 @@ uv run separar cancion.wav -o salida/ --comparar
 | `-o`, `--salida` | Carpeta de salida (por defecto `salida/`) |
 | `--modelo` | `htdemucs_6s` (6 stems, por defecto) o `htdemucs_ft` (4 stems) |
 | `--comparar` | Ejecuta los dos modelos, cada uno en su subcarpeta |
-| `--bateria` | Separa además la batería en piezas |
+| `--bateria` | Separa además la batería en piezas (DrumSep) |
+| `--metodo-bateria dsp` | Separa la batería con la opción B, sin IA |
 | `--dispositivo` | `auto` (por defecto), `cuda`, `mps` o `cpu` |
 | `--pasadas` | Pasadas desplazadas de Demucs: más es algo mejor y más lento |
 
@@ -64,6 +66,25 @@ Los WAV son estéreo, 44,1 kHz, 32 bits en coma flotante. No se normaliza ningú
 por separado, así que conservan su nivel relativo. Las entradas mono se duplican a
 estéreo y otras frecuencias de muestreo se convierten a 44,1 kHz. Si vuelves a
 procesar una canción, los ficheros se sobrescriben.
+
+## Batería: opción B, sin IA
+
+```bash
+uv run separar cancion.wav -o salida/ --metodo-bateria dsp
+```
+
+Separa la batería solo con procesado de señal (factorización no negativa del
+espectrograma, en `src/separador/bateria_dsp.py`). No descarga pesos de DrumSep, así
+que evita su problema de licencia. La fase 1 sigue usando Demucs.
+
+| | DrumSep (por defecto) | Opción B |
+|---|---|---|
+| Piezas | bombo, caja, toms, hi-hat, ride, crash | bombo, caja, toms, hi-hat, platos |
+| Carpeta | `bateria/` | `bateria_dsp/` |
+| 30 s de batería en un M1 | ~21 s | ~1 s |
+| Calidad en audio sintético | Mucho mejor en bombo y platos | Mejor en hi-hat, peor en toms |
+
+Las piezas de la opción B suman exactamente el stem de batería.
 
 ## Qué esperar
 

@@ -9,14 +9,14 @@ never leave your machine.
   [Mel-Band RoFormer](https://github.com/openmirlab/melband-roformer-infer));
   [Demucs](https://github.com/adefossez/demucs) is the faster alternative.
 - **Stage 2 (optional):** the drums into kick, snare, toms, hi-hat and cymbals
-  (HT-RoFormer; DrumSep, through [mdxnet-infer](https://github.com/openmirlab/mdxnet-infer),
-  if you need ride and crash apart).
-  There is an [option B without AI or weights](#drums-option-b-without-ai).
+  with HT-RoFormer, the drum model this project uses. Two
+  [alternatives](#drum-alternatives-off-by-default) are kept, off by default.
 
 Input as **WAV, MP3, FLAC or M4A** (AAC or ALAC). Output as WAV.
 
 > **Before using it**, read [Models and licenses](#models-and-licenses): the code is
-> free, but the model weights have no clear license.
+> free, but most model weights have no clear license, and the default drum model is
+> for non-commercial use only.
 
 ## Installation
 
@@ -45,8 +45,8 @@ uv run separate song.m4a -o output/ --compare
 | `--model` | `best` (default), `htdemucs_6s` (6 stems) or `htdemucs_ft` (4 stems) |
 | `--compare` | Run every model, each in its own subfolder |
 | `--drums` | Also split the drums into pieces (HT-RoFormer) |
-| `--drum-method drumsep` | With `--drums`: use DrumSep, which tells ride from crash |
-| `--drum-method dsp` | Split the drums with option B, without AI |
+| `--drum-method drumsep` | With `--drums`: use DrumSep instead of HT-RoFormer |
+| `--drum-method dsp` | Split the drums without AI (implies `--drums`) |
 | `--device` | `auto` (default), `cuda`, `mps` or `cpu` |
 | `--shifts` | Demucs shifted passes: more is slightly better and slower. Ignored by `best` |
 
@@ -84,32 +84,51 @@ The six stems add up to the original. There is **no synthesizer stem**: synths s
 `other`, because we found no open synth model good enough to use. The guitar model was
 chosen from third-party reports; we have no reference tracks to measure guitar.
 
-## Drums: option B, without AI
+## Drum alternatives (off by default)
+
+`--drums` always uses **HT-RoFormer**: it did best in our synthetic measurements and
+was the one preferred when listening on a real song. The other two only run if you ask
+for them, and their weights are not downloaded otherwise.
+
+**DrumSep** (through [mdxnet-infer](https://github.com/openmirlab/mdxnet-infer)) gives
+ride and crash as separate pieces:
+
+```bash
+uv run separate song.wav -o output/ --drums --drum-method drumsep
+```
+
+It writes to the same `drums/` folder as HT-RoFormer, so use another `-o` folder if you
+want to keep both.
+
+**Without AI** (called "option B" in the measurements):
 
 ```bash
 uv run separate song.wav -o output/ --drum-method dsp
 ```
 
-Splits the drums with signal processing only (non-negative factorization of the
+This splits the drums with signal processing only (non-negative factorization of the
 spectrogram, in `src/separator/drums_dsp.py`). It downloads no drum weights,
 so it avoids their licensing problems. Stage 1 still uses its own models.
 
-| | HT-RoFormer (default) | Option B |
+| | HT-RoFormer (default) | Without AI |
 |---|---|---|
 | Pieces | kick, snare, toms, hi-hat, cymbals, other | kick, snare, toms, hi-hat, cymbals |
 | Folder | `drums/` | `drums_dsp/` |
 | 30 s of drums on an M1 | ~20 s | ~1 s |
 | Quality on synthetic audio | Much better on every piece | Much faster, no weights |
 
-The option B pieces add up exactly to the drum stem.
+The pieces made without AI add up exactly to the drum stem.
 
 ## What to expect
 
-- `best` needs about 1.7 GB of extra downloads and is much slower than Demucs.
+- The first run of `best` downloads about 1.7 GB, plus 750 MB the first time you use
+  `--drums`. It is much slower than Demucs.
+- The output is large: about 1 GB for a 4-minute song with `--drums`.
 - The **piano** from `htdemucs_6s` comes out weak. `htdemucs_ft` has no piano or guitar
   stem (they stay inside "other").
-- `htdemucs_ft` is somewhat better on drums and bass, and quite a bit slower.
-- On **drums**, our measurements for now use synthetic audio only.
+- Between the Demucs models, `htdemucs_ft` is somewhat better than `htdemucs_6s` on
+  drums and bass, and quite a bit slower.
+- The **drum pieces** have only been measured on synthetic audio.
 
 Figures and method in [docs/measurements.md](docs/measurements.md). As a reference,
 on an Apple M1, `best` takes about 3 s per second of audio and the drum pieces about

@@ -1,23 +1,26 @@
-# Separador de stems
+# Stem separator
 
-Herramienta gratuita y de código abierto, sin ánimo de lucro, que separa una canción
-en sus partes. Se ejecuta en local, en tu ordenador: sin servidores, sin cuentas y
-sin servicios de pago. Tus canciones no salen de tu equipo.
+A free, open source, non-profit tool that splits a song into its parts. It runs
+locally, on your computer: no servers, no accounts and no paid services. Your songs
+never leave your machine.
 
-- **Fase 1:** voz, batería, bajo, guitarra, piano y otros
-  ([Demucs](https://github.com/adefossez/demucs)).
-- **Fase 2 (opcional):** la batería en bombo, caja, toms, hi-hat, ride y crash
-  (DrumSep, mediante [mdxnet-infer](https://github.com/openmirlab/mdxnet-infer)).
-  Hay una [opción B sin IA ni pesos](#batería-opción-b-sin-ia).
+- **Stage 1:** vocals, drums, bass, guitar, piano and other. By default it uses
+  RoFormer models ([BS-RoFormer](https://github.com/openmirlab/bs-roformer-infer) and
+  [Mel-Band RoFormer](https://github.com/openmirlab/melband-roformer-infer));
+  [Demucs](https://github.com/adefossez/demucs) is the faster alternative.
+- **Stage 2 (optional):** the drums into kick, snare, toms, hi-hat and cymbals
+  (HT-RoFormer; DrumSep, through [mdxnet-infer](https://github.com/openmirlab/mdxnet-infer),
+  if you need ride and crash apart).
+  There is an [option B without AI or weights](#drums-option-b-without-ai).
 
-Entrada en **WAV, MP3 o FLAC**. Salida en WAV.
+Input as **WAV, MP3, FLAC or M4A** (AAC or ALAC). Output as WAV.
 
-> **Antes de usarlo**, lee [Modelos y licencias](#modelos-y-licencias): el código es
-> libre, pero los pesos de los modelos no tienen una licencia clara.
+> **Before using it**, read [Models and licenses](#models-and-licenses): the code is
+> free, but the model weights have no clear license.
 
-## Instalación
+## Installation
 
-Necesitas [uv](https://docs.astral.sh/uv/) y git. No hace falta ffmpeg.
+You need [uv](https://docs.astral.sh/uv/) and git. ffmpeg is not required.
 
 ```bash
 git clone https://github.com/galix85/steams-splitter.git
@@ -25,121 +28,140 @@ cd steams-splitter
 uv sync
 ```
 
-`uv` crea un entorno virtual propio en `.venv` con las versiones fijadas en `uv.lock`.
+`uv` creates its own virtual environment in `.venv` with the versions pinned in `uv.lock`.
 
-## Uso
+## Usage
 
 ```bash
-uv run separar cancion.wav -o salida/
-uv run separar cancion.mp3 -o salida/ --bateria
-uv run separar *.flac -o salida/ --modelo htdemucs_ft
-uv run separar cancion.wav -o salida/ --comparar
+uv run separate song.wav -o output/
+uv run separate song.mp3 -o output/ --drums
+uv run separate *.flac -o output/ --model htdemucs_6s   # much faster
+uv run separate song.m4a -o output/ --compare
 ```
 
-| Opción | Para qué |
+| Option | Purpose |
 |---|---|
-| `-o`, `--salida` | Carpeta de salida (por defecto `salida/`) |
-| `--modelo` | `htdemucs_6s` (6 stems, por defecto) o `htdemucs_ft` (4 stems) |
-| `--comparar` | Ejecuta los dos modelos, cada uno en su subcarpeta |
-| `--bateria` | Separa además la batería en piezas (DrumSep) |
-| `--metodo-bateria dsp` | Separa la batería con la opción B, sin IA |
-| `--dispositivo` | `auto` (por defecto), `cuda`, `mps` o `cpu` |
-| `--pasadas` | Pasadas desplazadas de Demucs: más es algo mejor y más lento |
+| `-o`, `--output` | Output folder (default `output/`) |
+| `--model` | `best` (default), `htdemucs_6s` (6 stems) or `htdemucs_ft` (4 stems) |
+| `--compare` | Run every model, each in its own subfolder |
+| `--drums` | Also split the drums into pieces (HT-RoFormer) |
+| `--drum-method drumsep` | With `--drums`: use DrumSep, which tells ride from crash |
+| `--drum-method dsp` | Split the drums with option B, without AI |
+| `--device` | `auto` (default), `cuda`, `mps` or `cpu` |
+| `--shifts` | Demucs shifted passes: more is slightly better and slower. Ignored by `best` |
 
-Resultado:
+Result:
 
 ```
-salida/
-└── cancion/
-    ├── voz.wav
-    ├── bateria.wav
-    ├── bajo.wav
-    ├── guitarra.wav
+output/
+└── song/
+    ├── vocals.wav
+    ├── drums.wav
+    ├── bass.wav
+    ├── guitar.wav
     ├── piano.wav
-    ├── otros.wav
-    └── bateria/        (con --bateria)
-        ├── bombo.wav  caja.wav  toms.wav
-        └── hihat.wav  ride.wav  crash.wav
+    ├── other.wav
+    └── drums/          (with --drums)
+        ├── kick.wav   snare.wav    toms.wav
+        └── hihat.wav  cymbals.wav  other.wav
 ```
 
-Los WAV son estéreo, 44,1 kHz, 32 bits en coma flotante. No se normaliza ningún stem
-por separado, así que conservan su nivel relativo. Las entradas mono se duplican a
-estéreo y otras frecuencias de muestreo se convierten a 44,1 kHz. Si vuelves a
-procesar una canción, los ficheros se sobrescriben.
+WAV files are stereo, 44.1 kHz, 32-bit floating point. No stem is normalized on its
+own, so they keep their relative level. Mono inputs are duplicated to stereo and
+other sample rates are converted to 44.1 kHz. If you process a song again, the files
+are overwritten.
 
-## Batería: opción B, sin IA
+## The `best` preset
 
-```bash
-uv run separar cancion.wav -o salida/ --metodo-bateria dsp
-```
-
-Separa la batería solo con procesado de señal (factorización no negativa del
-espectrograma, en `src/separador/bateria_dsp.py`). No descarga pesos de DrumSep, así
-que evita su problema de licencia. La fase 1 sigue usando Demucs.
-
-| | DrumSep (por defecto) | Opción B |
-|---|---|---|
-| Piezas | bombo, caja, toms, hi-hat, ride, crash | bombo, caja, toms, hi-hat, platos |
-| Carpeta | `bateria/` | `bateria_dsp/` |
-| 30 s de batería en un M1 | ~21 s | ~1 s |
-| Calidad en audio sintético | Mucho mejor en bombo y platos | Mejor en hi-hat, peor en toms |
-
-Las piezas de la opción B suman exactamente el stem de batería.
-
-## Qué esperar
-
-- El **piano** de `htdemucs_6s` sale flojo. Con `--comparar` puedes contrastarlo con
-  `htdemucs_ft`, que no tiene stem de piano (queda dentro de "otros").
-- `htdemucs_ft` es algo mejor en batería y bajo, y bastante más lento.
-- En la **batería**, bombo y caja son las piezas más fiables en nuestras pruebas, que
-  de momento son solo con audio sintético. Los platos pueden confundirse entre sí.
-
-Cifras y método en [docs/mediciones.md](docs/mediciones.md). Como referencia, en un
-Apple M1, 30 s de audio tardan unos 9 s en la fase 1 y 22 s en la batería (con CPU,
-unos 11 s y 100 s).
-
-## Equipos
-
-Usa GPU NVIDIA (CUDA) o Apple Silicon (MPS) si las hay; si no, CPU. Solo se ha
-probado en un Mac con Apple Silicon. En Windows, la versión de PyTorch que instala
-este proyecto no incluye CUDA, así que usará la CPU.
-
-## Modelos y licencias
-
-**Este repositorio no contiene ni distribuye pesos.** Se descargan en tu equipo la
-primera vez, a `~/.cache/separador` (cambiable con `SEPARADOR_CACHE`), y se comprueba
-su sha256 cada vez que se cargan. **Descargarlos no te concede por sí mismo ninguna
-licencia** sobre ellos.
-
-| Modelo | Autores | Origen de la descarga | Situación de los pesos |
-|---|---|---|---|
-| `htdemucs_6s`, `htdemucs_ft` | Simon Rouard, Francisco Massa, Alexandre Défossez (Meta AI) | [Hugging Face de adefossez](https://huggingface.co/adefossez), en una revisión fija, ~55 MB y ~336 MB | **No clara.** La licencia MIT cubre el código; el autor ha indicado que los pesos son para investigación, y sus repositorios en Hugging Face no declaran licencia |
-| `drumsep-6stem` | aufr33 y jarredou | [Release de openmirlab/mdxnet-infer](https://github.com/openmirlab/mdxnet-infer/releases/tag/weights-drumsep-v1) | **Sin licencia publicada** |
-
-Sobre DrumSep: el alojamiento original de sus autores (`github.com/jarredou/models`)
-ya no existe. Lo que se descarga es una copia republicada por un tercero, openmirlab,
-que declara haberla contrastado entre dos réplicas independientes. El sha256 fijado
-garantiza que el fichero no cambia, no que sea idéntico al original. Otras réplicas lo
-etiquetan con licencias distintas entre sí (MIT y CC BY-NC-SA 4.0), ninguna puesta por
-los autores. No des por hecho que puedes usarlo con fines comerciales.
-
-El **código** de este proyecto es [MIT](LICENSE). Demucs y mdxnet-infer también.
-
-## Desarrollo
-
-```bash
-uv run pytest              # pruebas rápidas, sin modelos
-uv run pytest -m modelos   # con los modelos reales (descarga pesos)
-```
-
-| Ruta | Contenido |
+| Stem | Model |
 |---|---|
-| `src/separador/cli.py` | Línea de órdenes |
-| `src/separador/audio.py` | Lectura y escritura |
-| `src/separador/demezcla.py` | Fase 1 |
-| `src/separador/bateria.py` | Fase 2 |
-| `src/separador/pesos.py` | Descarga y verificación |
-| `src/separador/dispositivo.py` | Elección de GPU o CPU |
-| `scripts/` | Audio de prueba y mediciones |
+| vocals | Mel-Band RoFormer, Kimberley Jensen |
+| guitar | Mel-Band RoFormer, becruily |
+| drums, bass, piano | BS-RoFormer SW |
+| other | The mix minus the five stems above |
 
-Pendiente: interfaz gráfica.
+The six stems add up to the original. There is **no synthesizer stem**: synths stay in
+`other`, because we found no open synth model good enough to use. The guitar model was
+chosen from third-party reports; we have no reference tracks to measure guitar.
+
+## Drums: option B, without AI
+
+```bash
+uv run separate song.wav -o output/ --drum-method dsp
+```
+
+Splits the drums with signal processing only (non-negative factorization of the
+spectrogram, in `src/separator/drums_dsp.py`). It downloads no drum weights,
+so it avoids their licensing problems. Stage 1 still uses its own models.
+
+| | HT-RoFormer (default) | Option B |
+|---|---|---|
+| Pieces | kick, snare, toms, hi-hat, cymbals, other | kick, snare, toms, hi-hat, cymbals |
+| Folder | `drums/` | `drums_dsp/` |
+| 30 s of drums on an M1 | ~20 s | ~1 s |
+| Quality on synthetic audio | Much better on every piece | Much faster, no weights |
+
+The option B pieces add up exactly to the drum stem.
+
+## What to expect
+
+- `best` needs about 1.7 GB of extra downloads and is much slower than Demucs.
+- The **piano** from `htdemucs_6s` comes out weak. `htdemucs_ft` has no piano or guitar
+  stem (they stay inside "other").
+- `htdemucs_ft` is somewhat better on drums and bass, and quite a bit slower.
+- On **drums**, our measurements for now use synthetic audio only.
+
+Figures and method in [docs/measurements.md](docs/measurements.md). As a reference,
+on an Apple M1, `best` takes about 3 s per second of audio and the drum pieces about
+0.7 s. `htdemucs_6s` is much faster: 30 s of audio in about 9 s.
+
+## Hardware
+
+Uses an NVIDIA GPU (CUDA) or Apple Silicon (MPS) if present; otherwise, the CPU. It
+has only been tested on a Mac with Apple Silicon. On Windows, the PyTorch build this
+project installs does not include CUDA, so it will use the CPU.
+
+## Models and licenses
+
+**This repository neither contains nor distributes weights.** They are downloaded to
+your machine the first time, into `~/.cache/separator` (change it with
+`SEPARATOR_CACHE`), and their sha256 is checked every time they are loaded.
+**Downloading them does not by itself grant you any license** over them.
+
+| Model | Authors | Download source | Status of the weights |
+|---|---|---|---|
+| `htdemucs_6s`, `htdemucs_ft` | Simon Rouard, Francisco Massa, Alexandre Défossez (Meta AI) | [adefossez on Hugging Face](https://huggingface.co/adefossez), at a pinned revision, ~55 MB and ~336 MB | **Not clear.** The MIT license covers the code; the author has said the weights are for research, and the Hugging Face repositories declare no license |
+| BS-RoFormer SW | jarredou (edited checkpoint) | [enerjazzer mirror](https://huggingface.co/enerjazzer/BS-ROFO-SW-Fixed), ~700 MB | **Unknown.** The original repository is no longer reachable |
+| Vocals Mel-Band RoFormer | Kimberley Jensen | [KimberleyJSN/melbandroformer](https://huggingface.co/KimberleyJSN/melbandroformer), ~910 MB | Declared MIT |
+| Guitar Mel-Band RoFormer | becruily | [becruily/mel-band-roformer-guitar](https://huggingface.co/becruily/mel-band-roformer-guitar), ~45 MB | **No declared license** |
+| HT-RoFormer drums | See the [model page](https://huggingface.co/Sucial/drumsep-ht-roformer) | [noblebarkrr mirror](https://huggingface.co/noblebarkrr/mvsepless_resources), ~750 MB | **Non-commercial only.** Its author reports legal issues and forbids commercial use |
+| `drumsep-6stem` | aufr33 and jarredou | [openmirlab/mdxnet-infer release](https://github.com/openmirlab/mdxnet-infer/releases/tag/weights-drumsep-v1) | **No published license** |
+
+About DrumSep: the authors' original hosting (`github.com/jarredou/models`) no longer
+exists. What gets downloaded is a copy republished by a third party, openmirlab, which
+states it checked it against two independent mirrors. The pinned sha256 guarantees the
+file does not change, not that it is identical to the original. Other mirrors label it
+with licenses that disagree with each other (MIT and CC BY-NC-SA 4.0), none of them
+set by the authors. Do not assume you can use it commercially.
+
+The **code** of this project is [MIT](LICENSE). Demucs and mdxnet-infer are too.
+
+## Development
+
+```bash
+uv run pytest              # fast tests, without models
+uv run pytest -m models    # with the real models (downloads weights)
+```
+
+| Path | Contents |
+|---|---|
+| `src/separator/cli.py` | Command line |
+| `src/separator/audio.py` | Reading and writing |
+| `src/separator/demix.py` | Stage 1 |
+| `src/separator/roformer.py` | The `best` preset |
+| `src/separator/drums.py` | Stage 2 |
+| `src/separator/weights.py` | Download and verification |
+| `src/separator/device.py` | GPU or CPU selection |
+| `scripts/` | Test audio and measurements |
+
+Pending: graphical interface.

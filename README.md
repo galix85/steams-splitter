@@ -18,9 +18,11 @@ Input as **WAV, MP3, FLAC or M4A** (AAC or ALAC). Output as WAV.
 > free, but most model weights have no clear license, and the default drum model is
 > for non-commercial use only.
 
-## Installation
+## Quick start
 
 You need [uv](https://docs.astral.sh/uv/) and git. ffmpeg is not required.
+
+**1. Install** (once):
 
 ```bash
 git clone https://github.com/galix85/steams-splitter.git
@@ -29,6 +31,32 @@ uv sync
 ```
 
 `uv` creates its own virtual environment in `.venv` with the versions pinned in `uv.lock`.
+
+**2. Put your song** anywhere on your computer. A handy place is a `data/` folder inside
+the project, which git ignores:
+
+```bash
+mkdir -p data
+cp "/path/to/My song.m4a" data/
+```
+
+**3. Run it** from the project folder. Quote the name if it has spaces:
+
+```bash
+uv run separate "data/My song.m4a" --drums
+```
+
+**4. Get the result** in `output/My song/`: one WAV per stem, plus the drum pieces in
+`output/My song/drums/`. The folder is named after the file, and `output/` is also
+ignored by git. Use `-o` to write somewhere else:
+
+```bash
+uv run separate "data/My song.m4a" --drums -o ~/Desktop/stems
+```
+
+The first run downloads the models, so it needs an internet connection and takes
+longer. After that it works offline. A 4-minute song with `--drums` takes about 15
+minutes on an Apple M1; add `--model htdemucs_6s` for a much faster, lower-quality run.
 
 ## Usage
 

@@ -87,6 +87,8 @@ const $ = id => document.getElementById(id);
 const NAMES = {vocals:"Vocals", drums:"Drums", bass:"Bass", guitar:"Guitar", piano:"Piano", other:"Other",
   kick:"Kick", snare:"Snare", toms:"Toms", hihat:"Hi-hat", cymbals:"Cymbals"};
 let duration = 0, file = null, tracks = [], playing = false, timer = null, showPieces = false;
+// every track plays from one audio clock, so they cannot drift apart
+let context = null, position = 0, startedAt = 0, length = 0;
 
 function show(section) {
   for (const id of ["start", "working", "results"]) $(id).hidden = id !== section;
@@ -187,7 +189,9 @@ async function poll() {
 }
 
 function clear() {
-  for (const t of tracks) URL.revokeObjectURL(t.audio.src);
+  context?.close();
+  context = null;
+  position = length = 0;
   tracks = [];
   $("tracks").replaceChildren();
 }
@@ -201,19 +205,22 @@ async function results(job) {
   $("folder").textContent = job.folder;
   $("play").disabled = true;
   $("play").textContent = "Loading";
-  tracks = job.tracks.map(info => ({...info, audio: new Audio(), muted: false, solo: false, volume: 1}));
+  context = new AudioContext({sampleRate: 44100});
+  tracks = job.tracks.map(info => ({...info, gain: context.createGain(), muted: false, solo: false, volume: 1}));
+  for (const t of tracks) t.gain.connect(context.destination);
   const pieces = tracks.filter(t => t.piece);
   const ordered = [];
   for (const t of tracks.filter(t => !t.piece)) ordered.push(t, ...(t.key === "drums" ? pieces : []));
   for (const t of ordered) $("tracks").append(row(t, pieces.length));
   apply();
-  const current = tracks;
-  // fetched whole, one by one, so that playback never waits on the server
+  const current = tracks, audio = context;
+  // decoded whole before playing, so that playback never waits on the server
   for (const t of current) {
-    const blob = await (await fetch("/preview/" + t.key)).blob();
+    const data = await (await fetch("/preview/" + t.key)).arrayBuffer();
     if (tracks !== current) return;
-    t.audio.src = URL.createObjectURL(blob);
-    await new Promise(done => { t.audio.onloadedmetadata = done; });
+    t.buffer = await audio.decodeAudioData(data);
+    if (tracks !== current) return;
+    length = Math.max(length, t.buffer.duration);
   }
   $("play").disabled = false;
   $("play").textContent = "Play";
@@ -256,37 +263,51 @@ function apply() {
       audible = showPieces && !t.muted && !drums.muted && (!anySolo || t.solo || drums.solo);
       volume *= drums.volume;
     } else if (t.key === "drums" && showPieces) audible = false;
-    t.audio.muted = !audible;
-    t.audio.volume = volume;
+    // a short ramp: an instant jump in volume clicks
+    t.gain.gain.setTargetAtTime(audible ? volume : 0, context.currentTime, 0.015);
   }
 }
+const now = () => playing ? Math.min(position + Math.max(context.currentTime - startedAt, 0), length) : position;
+function start() {
+  startedAt = context.currentTime + 0.05;
+  for (const t of tracks) {
+    t.source = new AudioBufferSourceNode(context, {buffer: t.buffer});
+    t.source.connect(t.gain);
+    t.source.start(startedAt, Math.min(position, t.buffer.duration));
+  }
+}
+function stop() {
+  for (const t of tracks) t.source?.stop();
+}
 function pause() {
-  playing = false;
-  for (const t of tracks) t.audio.pause();
+  if (playing) {
+    position = now();
+    playing = false;
+    stop();
+  }
   $("play").textContent = "Play";
 }
 $("play").onclick = async () => {
   if (playing) return pause();
+  await context.resume();
+  if (position >= length) position = 0;
   playing = true;
   $("play").textContent = "Pause";
-  const at = tracks[0].audio.ended ? 0 : tracks[0].audio.currentTime;
-  for (const t of tracks) t.audio.currentTime = at;
-  await Promise.all(tracks.map(t => t.audio.play()));
+  start();
 };
 $("seek").oninput = () => {
-  for (const t of tracks) if (t.audio.duration) t.audio.currentTime = $("seek").value / 1000 * t.audio.duration;
+  if (!length) return;
+  if (playing) stop();
+  position = $("seek").value / 1000 * length;
+  if (playing) start();
 };
 const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 setInterval(() => {
-  const first = tracks[0]?.audio;
-  if (!first?.duration) return;
-  $("clock").textContent = `${time(first.currentTime)} / ${time(first.duration)}`;
-  $("seek").value = first.currentTime / first.duration * 1000;
-  if (!playing) return;
-  if (first.ended) return pause();
-  // keep the tracks together
-  for (const t of tracks.slice(1))
-    if (Math.abs(t.audio.currentTime - first.currentTime) > 0.04) t.audio.currentTime = first.currentTime;
+  if (!length) return;
+  const at = now();
+  $("clock").textContent = `${time(at)} / ${time(length)}`;
+  $("seek").value = at / length * 1000;
+  if (playing && at >= length) pause();
 }, 250);
 fetch("/api/folder").then(r => r.json()).then(folder);
 poll();

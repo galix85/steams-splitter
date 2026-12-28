@@ -9,7 +9,7 @@ from pathlib import Path
 # Must be set before importing torch
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from . import __version__, audio, demix, device, drums, drums_dsp, weights  # noqa: E402
+from . import __version__, audio, demix, device, drums, drums_dsp, progress, weights  # noqa: E402
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,8 +38,9 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _process(song, target, model, drum_separator, chosen_device, args) -> None:
+def _process(song, target, model_name, model, drum_separator, chosen_device, args) -> None:
     wave = audio.load(song)
+    progress.start(wave.shape[1] / audio.SAMPLE_RATE, model_name, drum_separator is not None)
     start = time.perf_counter()
     stems = demix.separate(model, wave, chosen_device, args.shifts)
     for name, stem in stems.items():
@@ -94,7 +95,7 @@ def main(argv: list[str] | None = None) -> int:
                 if args.compare:
                     target = target / model_name
                 try:
-                    _process(song, target, model, drum_separator, chosen_device, args)
+                    _process(song, target, model_name, model, drum_separator, chosen_device, args)
                 except audio.AudioError as error:
                     print(f"Error: {error}", file=sys.stderr)
                     failures += 1

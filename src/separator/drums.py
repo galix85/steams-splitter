@@ -4,14 +4,16 @@
 - drumsep: DrumSep (MDX23C). Worse in our measurements, but tells ride from crash.
 """
 
+import math
 import warnings
 from pathlib import Path
 
 import torch
 from bs_roformer import demix_track, get_model_from_config
+from bs_roformer.utils import chunk_geometry
 from mdxnet_infer import MDX23CInference
 
-from . import roformer, weights
+from . import progress, roformer, weights
 from .audio import SAMPLE_RATE
 
 METHODS = ("htroformer", "drumsep")
@@ -44,7 +46,12 @@ class HTRoformerDrums:
         self.model = model.to(device).eval()
 
     def separate(self, wave: torch.Tensor) -> dict[str, torch.Tensor]:
-        pieces, _ = demix_track(self.config, self.model, wave, self.device)
+        # chunks start every `step` samples, and the last one sits against the end
+        chunk_size, overlaps = chunk_geometry(self.config)
+        calls = math.ceil(max(wave.shape[1] - chunk_size, 0) / (chunk_size // overlaps)) + 1
+        work = progress.RATES["drums"] * wave.shape[1] / SAMPLE_RATE
+        with progress.track(self.model, calls, work):
+            pieces, _ = demix_track(self.config, self.model, wave, self.device)
         return {NAMES[name]: torch.from_numpy(x.copy()) for name, x in pieces.items()}
 
 

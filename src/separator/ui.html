@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stem separator</title>
+<link rel="icon" href="data:,">
+<style>
+body{margin:0;background:#121316;color:#ecebe7;font:14px system-ui,sans-serif;padding:28px}
+main{max-width:1000px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1{font-size:22px;margin:0}
+h2{font-size:22px;margin:0}
+.muted{color:#a5a39c}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.card{background:#1c1d22;border-radius:14px;padding:20px}
+#drop{border:2px dashed #4a4c54;border-radius:16px;padding:52px 20px;text-align:center}
+#drop.over{border-color:#f2b544}
+button,.button{font:inherit;min-height:40px;padding:0 18px;border-radius:10px;border:1px solid #4a4c54;background:transparent;color:#ecebe7;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
+button:disabled{opacity:.45;cursor:default}
+.link{border:0;min-height:28px;padding:0;color:#f2b544;text-decoration:underline}
+.primary{background:#f2b544;border-color:#f2b544;color:#1b1405;font-weight:600}
+input{accent-color:#f2b544}
+.track{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:#1c1d22;border-radius:12px;padding:8px 14px}
+.track.piece{margin-left:28px;background:#17181c}
+.track .name{width:110px;font-weight:600}
+.track .toggle{width:40px;padding:0}
+.track .toggle[aria-pressed=true]{background:#f2b544;color:#121316}
+.track .volume{flex:1 1 160px}
+#error{color:#ff9b9b;white-space:pre-wrap}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<div class="row" style="justify-content:space-between"><h1>Stem separator</h1><span class="muted">Runs on this computer. Your songs never leave it.</span></div>
+<div id="error" role="alert"></div>
+
+<section id="start" style="display:flex;flex-direction:column;gap:20px">
+  <div id="drop">
+    <h2>Drop a song here</h2>
+    <p class="muted">WAV, MP3, FLAC or M4A</p>
+    <button id="choose">Choose file</button>
+    <input id="file" type="file" accept=".wav,.mp3,.flac,.m4a" hidden>
+  </div>
+  <div class="card row">
+    <strong id="chosen" style="flex:1">No song chosen</strong>
+    <label><input type="radio" name="quality" value="best" checked> Best quality</label>
+    <label><input type="radio" name="quality" value="fast"> Fast</label>
+    <label><input type="checkbox" id="drums" checked> Split the drums</label>
+    <button id="separate" class="primary" disabled>Separate</button>
+  </div>
+  <p id="estimate" class="muted" style="margin:0" hidden></p>
+  <div class="row muted" style="gap:8px">
+    <span id="saveTo" hidden>Save to <strong id="output" style="color:#ecebe7;overflow-wrap:anywhere"></strong></span>
+    <button id="change" class="link">Save to another folder…</button>
+    <button id="default" class="link" hidden>Use default</button>
+  </div>
+  <p class="muted">The first time, the models are downloaded, which takes a while. Best quality takes about 3 seconds per second of music on an Apple M1, and much longer without a supported graphics card (for example on Windows): choose Fast there.</p>
+</section>
+
+<section id="working" class="card" hidden>
+  <h2 id="workTitle"></h2>
+  <p><progress id="bar" max="1" style="width:100%" aria-label="Separating"></progress></p>
+  <p><strong id="left"></strong></p>
+  <p id="step" role="status"></p>
+  <p class="muted" id="elapsed"></p>
+  <button id="cancel">Cancel</button>
+</section>
+
+<section id="results" hidden style="display:flex;flex-direction:column;gap:10px">
+  <div class="row">
+    <button id="play" class="primary" disabled style="width:100px">Loading</button>
+    <div style="flex:1"><strong id="songName"></strong><div class="muted" id="clock"></div></div>
+    <button id="again">New song</button>
+  </div>
+  <input id="seek" type="range" min="0" max="1000" value="0" aria-label="Position">
+  <div id="tracks" style="display:flex;flex-direction:column;gap:6px"></div>
+  <div class="card row">
+    <span class="muted" style="flex:1">All tracks are saved in <span id="folder"></span></span>
+    <button id="open" class="primary">Open folder</button>
+  </div>
+</section>
+</main>
+<script>
+const TOKEN = "__TOKEN__";
+const $ = id => document.getElementById(id);
+const NAMES = {vocals:"Vocals", drums:"Drums", bass:"Bass", guitar:"Guitar", piano:"Piano", other:"Other",
+  kick:"Kick", snare:"Snare", toms:"Toms", hihat:"Hi-hat", cymbals:"Cymbals"};
+let duration = 0, file = null, tracks = [], playing = false, timer = null, showPieces = false;
+
+function show(section) {
+  for (const id of ["start", "working", "results"]) $(id).hidden = id !== section;
+}
+async function post(url, body) {
+  const response = await fetch(url, {method: "POST", headers: {"X-Token": TOKEN}, body});
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error);
+  return data;
+}
+function choose(chosen) {
+  if (!chosen) return;
+  file = chosen;
+  $("chosen").textContent = file.name;
+  $("separate").disabled = false;
+  // the browser may not read every format: then the estimate appears once it starts
+  duration = 0;
+  estimate();
+  const probe = new Audio(URL.createObjectURL(file));
+  probe.onloadedmetadata = () => { if (file === chosen) { duration = probe.duration; estimate(); } };
+}
+function estimate() {
+  const best = document.querySelector("[name=quality]:checked").value === "best";
+  const work = duration * ((best ? 3.16 : 0.15) + ($("drums").checked ? 0.8 : 0));
+  $("estimate").hidden = !duration;
+  $("estimate").textContent = `This ${time(duration)} song takes ${about(work)} on an Apple M1.`;
+}
+const about = s => s < 45 ? "less than a minute" : s < 90 ? "about a minute" : `about ${Math.round(s / 60)} minutes`;
+async function folder(reply) {
+  // the default needs no explanation: the path shows only for a folder the user picked
+  $("output").textContent = reply.folder;
+  $("saveTo").hidden = $("default").hidden = !reply.custom;
+  $("change").textContent = reply.custom ? "Change" : "Save to another folder…";
+}
+async function changeFolder(url) {
+  $("change").disabled = true;
+  try { folder(await post(url)); }
+  catch (error) { $("error").textContent = error.message; }
+  $("change").disabled = false;
+}
+$("change").onclick = () => changeFolder("/api/folder");
+$("default").onclick = () => changeFolder("/api/folder?default=1");
+for (const input of document.querySelectorAll("[name=quality], #drums")) input.onchange = estimate;
+$("choose").onclick = () => $("file").click();
+$("file").onchange = e => choose(e.target.files[0]);
+for (const type of ["dragover", "dragleave", "drop"]) {
+  $("drop").addEventListener(type, e => {
+    e.preventDefault();
+    $("drop").classList.toggle("over", type === "dragover");
+    if (type === "drop") choose(e.dataTransfer.files[0]);
+  });
+}
+window.ondragover = window.ondrop = e => e.preventDefault();
+
+$("separate").onclick = async () => {
+  $("error").textContent = "";
+  $("separate").disabled = true;
+  const query = new URLSearchParams({name: file.name, drums: $("drums").checked ? 1 : 0,
+    quality: document.querySelector("[name=quality]:checked").value});
+  try { render(await post("/api/job?" + query, file)); }
+  catch (error) { $("error").textContent = error.message; }
+  $("separate").disabled = false;
+};
+$("cancel").onclick = () => post("/api/cancel");
+$("open").onclick = () => post("/api/open");
+$("again").onclick = () => { pause(); clear(); show("start"); };
+
+function render(job) {
+  clearTimeout(timer);
+  if (["stems", "drums", "previews"].includes(job.stage)) {
+    show("working");
+    $("workTitle").textContent = "Separating " + job.song;
+    $("step").textContent = {stems: "Vocals, drums, bass and the other stems",
+      drums: "Drum pieces", previews: "Preparing playback"}[job.stage];
+    const percent = job.fraction === null ? null : Math.floor(job.fraction * 100);
+    if (percent === null || job.stage === "previews") $("bar").removeAttribute("value");
+    else $("bar").value = job.fraction;
+    if (job.stage === "previews") $("left").textContent = "Almost done";
+    else if (percent !== null) $("left").textContent = `${percent}% · ${about(job.left)} left`;
+    else {
+      $("step").textContent = job.download !== null
+        ? `Downloading a model, only the first time: ${job.download}%` : "Loading the models";
+      $("left").textContent = job.expected
+        ? `This ${time(job.seconds)} song takes ${about(job.expected)} on an Apple M1` : "";
+    }
+    $("elapsed").textContent = `${time(job.elapsed)} so far`;
+    timer = setTimeout(poll, 1000);
+  } else if (job.stage === "done") {
+    results(job);
+  } else {
+    show("start");
+    if (job.stage === "failed") $("error").textContent = "The separation failed:\n" + job.error;
+  }
+}
+async function poll() {
+  try { render(await (await fetch("/api/job")).json()); }
+  catch { $("error").textContent = "The program is no longer running. Open it again."; }
+}
+
+function clear() {
+  for (const t of tracks) URL.revokeObjectURL(t.audio.src);
+  tracks = [];
+  $("tracks").replaceChildren();
+}
+function element(tag, properties) { return Object.assign(document.createElement(tag), properties); }
+
+async function results(job) {
+  clear();
+  show("results");
+  showPieces = false;
+  $("songName").textContent = job.song;
+  $("folder").textContent = job.folder;
+  $("play").disabled = true;
+  $("play").textContent = "Loading";
+  tracks = job.tracks.map(info => ({...info, audio: new Audio(), muted: false, solo: false, volume: 1}));
+  const pieces = tracks.filter(t => t.piece);
+  const ordered = [];
+  for (const t of tracks.filter(t => !t.piece)) ordered.push(t, ...(t.key === "drums" ? pieces : []));
+  for (const t of ordered) $("tracks").append(row(t, pieces.length));
+  apply();
+  const current = tracks;
+  // fetched whole, one by one, so that playback never waits on the server
+  for (const t of current) {
+    const blob = await (await fetch("/preview/" + t.key)).blob();
+    if (tracks !== current) return;
+    t.audio.src = URL.createObjectURL(blob);
+    await new Promise(done => { t.audio.onloadedmetadata = done; });
+  }
+  $("play").disabled = false;
+  $("play").textContent = "Play";
+}
+function row(t, pieceCount) {
+  const name = NAMES[t.name] && !(t.piece && t.name === "other") ? NAMES[t.name] : "Other drums";
+  const box = element("div", {className: "track" + (t.piece ? " piece" : "")});
+  box.hidden = t.piece;
+  t.row = box;
+  box.append(element("span", {className: "name", textContent: name}));
+  for (const [key, letter, label] of [["muted", "M", "Mute "], ["solo", "S", "Solo "]]) {
+    const button = element("button", {className: "toggle", textContent: letter, ariaLabel: label + name, ariaPressed: "false"});
+    button.onclick = () => { t[key] = !t[key]; button.ariaPressed = String(t[key]); apply(); };
+    box.append(button);
+  }
+  const volume = element("input", {type: "range", className: "volume", min: 0, max: 100, value: 100, ariaLabel: name + " volume"});
+  volume.oninput = () => { t.volume = volume.value / 100; apply(); };
+  box.append(volume, element("a", {className: "button", textContent: "WAV", href: "/wav/" + t.key, ariaLabel: "Download " + name}));
+  if (t.key === "drums" && pieceCount) {
+    const button = element("button", {textContent: "Show pieces"});
+    button.onclick = () => {
+      showPieces = !showPieces;
+      button.textContent = showPieces ? "Hide pieces" : "Show pieces";
+      for (const piece of tracks.filter(x => x.piece)) piece.row.hidden = !showPieces;
+      apply();
+    };
+    box.append(button);
+  }
+  return box;
+}
+// With the pieces shown they replace the whole drum track, so the drums never sound twice.
+function apply() {
+  const drums = tracks.find(t => t.key === "drums");
+  const pieceSolo = showPieces && tracks.some(t => t.piece && t.solo);
+  const anySolo = pieceSolo || tracks.some(t => !t.piece && t.solo);
+  for (const t of tracks) {
+    let audible = !t.muted && (!anySolo || t.solo);
+    let volume = t.volume;
+    if (t.piece) {
+      audible = showPieces && !t.muted && !drums.muted && (!anySolo || t.solo || drums.solo);
+      volume *= drums.volume;
+    } else if (t.key === "drums" && showPieces) audible = false;
+    t.audio.muted = !audible;
+    t.audio.volume = volume;
+  }
+}
+function pause() {
+  playing = false;
+  for (const t of tracks) t.audio.pause();
+  $("play").textContent = "Play";
+}
+$("play").onclick = async () => {
+  if (playing) return pause();
+  playing = true;
+  $("play").textContent = "Pause";
+  const at = tracks[0].audio.ended ? 0 : tracks[0].audio.currentTime;
+  for (const t of tracks) t.audio.currentTime = at;
+  await Promise.all(tracks.map(t => t.audio.play()));
+};
+$("seek").oninput = () => {
+  for (const t of tracks) if (t.audio.duration) t.audio.currentTime = $("seek").value / 1000 * t.audio.duration;
+};
+const time = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+setInterval(() => {
+  const first = tracks[0]?.audio;
+  if (!first?.duration) return;
+  $("clock").textContent = `${time(first.currentTime)} / ${time(first.duration)}`;
+  $("seek").value = first.currentTime / first.duration * 1000;
+  if (!playing) return;
+  if (first.ended) return pause();
+  // keep the tracks together
+  for (const t of tracks.slice(1))
+    if (Math.abs(t.audio.currentTime - first.currentTime) > 0.04) t.audio.currentTime = first.currentTime;
+}, 250);
+fetch("/api/folder").then(r => r.json()).then(folder);
+poll();
+</script>
+</body>
+</html>

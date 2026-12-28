@@ -93,7 +93,7 @@ wheels = [
 [[package]]
 name = "bs-roformer-infer"
 version = "0.3.0"
-source = { git = "https://github.com/openmirlab/bs-roformer-infer?rev=c2bbac922fc693e470d0d29e0b1fc346bf050afc#c2bbac922fc693e470d0d29e0b1fc346bf050afc" }
+source = { url = "https://github.com/openmirlab/bs-roformer-infer/archive/c2bbac922fc693e470d0d29e0b1fc346bf050afc.tar.gz" }
 dependencies = [
     { name = "beartype" },
     { name = "einops" },
@@ -108,6 +108,28 @@ dependencies = [
     { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
     { name = "tqdm" },
 ]
+sdist = { hash = "sha256:00f4b0224f410fb638327fca8e8ac23320a4a4321dbe3ed2d9dbcc54c89fafc9" }
+
+[package.metadata]
+requires-dist = [
+    { name = "beartype", specifier = ">=0.14" },
+    { name = "einops", specifier = ">=0.6.1" },
+    { name = "ml-collections", specifier = ">=0.1.1" },
+    { name = "numpy", specifier = ">=1.23" },
+    { name = "packaging", specifier = ">=14.1" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "requests", specifier = ">=2.31" },
+    { name = "rotary-embedding-torch", specifier = ">=0.3.5" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
+    { name = "safetensors", marker = "extra == 'dev'", specifier = ">=0.4" },
+    { name = "safetensors", marker = "extra == 'mini'", specifier = ">=0.4" },
+    { name = "soundfile", specifier = ">=0.12" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0" },
+    { name = "torch", specifier = ">=2.0" },
+    { name = "tqdm", specifier = ">=4.64" },
+]
+provides-extras = ["dev", "mini"]
 
 [[package]]
 name = "certifi"
@@ -652,7 +674,7 @@ wheels = [
 [[package]]
 name = "melband-roformer-infer"
 version = "0.3.0"
-source = { git = "https://github.com/openmirlab/melband-roformer-infer?rev=6dc16e6433e4b7c18f9598b37404b050c0e3791f#6dc16e6433e4b7c18f9598b37404b050c0e3791f" }
+source = { url = "https://github.com/openmirlab/melband-roformer-infer/archive/6dc16e6433e4b7c18f9598b37404b050c0e3791f.tar.gz" }
 dependencies = [
     { name = "beartype" },
     { name = "einops" },
@@ -670,6 +692,29 @@ dependencies = [
     { name = "torch", version = "2.16.0", source = { registry = "https://pypi.org/simple" }, marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'" },
     { name = "tqdm" },
 ]
+sdist = { hash = "sha256:d71a027eb9542544100b128cee59cfe006e56c1e88f76e4aef6d02f974d23cbe" }
+
+[package.metadata]
+requires-dist = [
+    { name = "beartype", specifier = ">=0.14" },
+    { name = "einops", specifier = ">=0.6.1" },
+    { name = "librosa", specifier = ">=0.9" },
+    { name = "llvmlite", specifier = ">=0.44.0" },
+    { name = "ml-collections", specifier = ">=0.1.1" },
+    { name = "numba", specifier = ">=0.61.0" },
+    { name = "numpy", specifier = ">=1.23" },
+    { name = "packaging", specifier = ">=14.1" },
+    { name = "pytest", marker = "extra == 'dev'", specifier = ">=7.0" },
+    { name = "pyyaml", specifier = ">=6.0" },
+    { name = "requests", specifier = ">=2.31" },
+    { name = "rotary-embedding-torch", specifier = ">=0.3.5" },
+    { name = "ruff", marker = "extra == 'dev'", specifier = ">=0.5" },
+    { name = "soundfile", specifier = ">=0.12" },
+    { name = "tomli", marker = "python_full_version < '3.11'", specifier = ">=2.0" },
+    { name = "torch", specifier = ">=2.0" },
+    { name = "tqdm", specifier = ">=4.64" },
+]
+provides-extras = ["dev"]
 
 [[package]]
 name = "ml-collections"
@@ -1227,11 +1272,11 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "av", specifier = ">=18.1.1" },
-    { name = "bs-roformer-infer", git = "https://github.com/openmirlab/bs-roformer-infer?rev=c2bbac922fc693e470d0d29e0b1fc346bf050afc" },
+    { name = "bs-roformer-infer", url = "https://github.com/openmirlab/bs-roformer-infer/archive/c2bbac922fc693e470d0d29e0b1fc346bf050afc.tar.gz" },
     { name = "demucs", specifier = "==4.1.0" },
     { name = "julius" },
     { name = "mdxnet-infer", specifier = "==0.1.0" },
-    { name = "melband-roformer-infer", git = "https://github.com/openmirlab/melband-roformer-infer?rev=6dc16e6433e4b7c18f9598b37404b050c0e3791f" },
+    { name = "melband-roformer-infer", url = "https://github.com/openmirlab/melband-roformer-infer/archive/6dc16e6433e4b7c18f9598b37404b050c0e3791f.tar.gz" },
     { name = "numpy" },
     { name = "soundfile" },
     { name = "torch", marker = "platform_machine != 'x86_64' or sys_platform != 'darwin'", specifier = ">=2.8" },

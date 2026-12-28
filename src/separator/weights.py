@@ -12,6 +12,8 @@ from pathlib import Path
 
 from tqdm import tqdm
 
+from . import progress
+
 
 class IntegrityError(RuntimeError):
     """The downloaded file does not match the expected sha256."""
@@ -127,9 +129,15 @@ def fetch(file: WeightFile, group: str) -> Path:
         with urllib.request.urlopen(file.url, timeout=60) as source, open(partial, "wb") as f:
             total = int(source.headers.get("Content-Length") or 0) or None
             with tqdm(total=total, unit="B", unit_scale=True) as bar:
+                received, shown = 0, -1
                 for block in iter(lambda: source.read(1024 * 1024), b""):
                     f.write(block)
                     bar.update(len(block))
+                    received += len(block)
+                    percent = received * 100 // total if total else 0
+                    if percent != shown:
+                        shown = percent
+                        progress.emit("download", group, percent)
         actual = sha256_of(partial)
         if actual != file.sha256:
             raise IntegrityError(f"{file.name}: expected sha256 {file.sha256}, got {actual}")

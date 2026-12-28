@@ -18,45 +18,56 @@ Input as **WAV, MP3, FLAC or M4A** (AAC or ALAC). Output as WAV.
 > free, but most model weights have no clear license, and the default drum model is
 > for non-commercial use only.
 
-## Quick start
+## Quick start (Mac and Windows)
 
-You need [uv](https://docs.astral.sh/uv/) and git. ffmpeg is not required.
+You do not need to install anything first, and you do not need to type any commands.
 
-**1. Install** (once):
+1. On the GitHub page, click **Code > Download ZIP** and unzip it.
+2. Double-click **`Separate.command`** on a Mac, or **`Separate.bat`** on Windows.
+3. The page opens in your browser. Drop a song on it and click **Separate**. A bar shows
+   the progress and the time left.
+
+When it finishes you can play the tracks, mute or solo them, open the drums into pieces
+and download any track. **Open folder** shows the WAV files, in `output/<song name>/`
+inside the project folder, or in the folder you picked with **Save to another folder** (the page
+remembers it until you close the program). A copy of each song you add is kept in `data/input/`. Keep the
+command window open while you use the page; close it to quit.
+
+**The first time**, your computer warns you because the file was downloaded from the
+internet. Only allow it with a copy downloaded from this repository.
+
+- Mac: try to open it, then go to **System Settings > Privacy & Security** and click
+  **Open Anyway**.
+- Windows: unzip the whole folder first. In the "Windows protected your PC" box, click
+  **More info > Run anyway**.
+
+**Windows has not been tested yet.** It also runs on the processor only, not on the
+graphics card, so best quality is very slow there: choose **Fast**.
+
+The first time also needs an internet connection and patience: about 1 GB of disk for the
+program (installed inside the project folder, with [uv](https://docs.astral.sh/uv/)),
+then about 2.5 GB of models when you separate your first song. After that it works
+offline. A 4-minute song takes about 15 minutes on an Apple M1 at best quality.
+
+## From the terminal
+
+This also works on Windows and Linux. You need [uv](https://docs.astral.sh/uv/); ffmpeg and git are
+only needed if you want to clone the repository.
 
 ```bash
 git clone https://github.com/galix85/steams-splitter.git
 cd steams-splitter
 uv sync
+uv run separate-ui                                # the web interface
+uv run separate "data/input/My song.m4a" --drums        # or the command line
 ```
 
-`uv` creates its own virtual environment in `.venv` with the versions pinned in `uv.lock`.
-
-**2. Put your song** anywhere on your computer. A handy place is a `data/` folder inside
-the project, which git ignores:
+With the command line the song can be anywhere (quote names with spaces), and the result
+goes to `output/My song/`, or wherever `-o` says:
 
 ```bash
-mkdir -p data
-cp "/path/to/My song.m4a" data/
+uv run separate ~/"Music/My song.m4a" --drums -o ~/Desktop/stems
 ```
-
-**3. Run it** from the project folder. Quote the name if it has spaces:
-
-```bash
-uv run separate "data/My song.m4a" --drums
-```
-
-**4. Get the result** in `output/My song/`: one WAV per stem, plus the drum pieces in
-`output/My song/drums/`. The folder is named after the file, and `output/` is also
-ignored by git. Use `-o` to write somewhere else:
-
-```bash
-uv run separate "data/My song.m4a" --drums -o ~/Desktop/stems
-```
-
-The first run downloads the models, so it needs an internet connection and takes
-longer. After that it works offline. A 4-minute song with `--drums` takes about 15
-minutes on an Apple M1; add `--model htdemucs_6s` for a much faster, lower-quality run.
 
 ## Usage
 
@@ -203,6 +214,8 @@ uv run pytest -m models    # with the real models (downloads weights)
 | Path | Contents |
 |---|---|
 | `src/separator/cli.py` | Command line |
+| `src/separator/server.py`, `ui.html` | Web interface, only on your computer |
+| `Separate.command`, `Separate.bat` | Double-click launchers for Mac and Windows |
 | `src/separator/audio.py` | Reading and writing |
 | `src/separator/demix.py` | Stage 1 |
 | `src/separator/roformer.py` | The `best` preset |
@@ -210,5 +223,3 @@ uv run pytest -m models    # with the real models (downloads weights)
 | `src/separator/weights.py` | Download and verification |
 | `src/separator/device.py` | GPU or CPU selection |
 | `scripts/` | Test audio and measurements |
-
-Pending: graphical interface.

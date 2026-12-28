@@ -11,3 +11,4 @@ data/
 *.ckpt
 *.th
 .DS_Store
+.tools/

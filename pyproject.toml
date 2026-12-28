@@ -22,6 +22,7 @@ dependencies = [
 
 [project.scripts]
 separate = "separator.cli:main"
+separate-ui = "separator.server:main"
 
 [dependency-groups]
 dev = ["pytest"]
@@ -39,5 +40,5 @@ markers = ["models: uses the real models (downloads weights, slow)"]
 addopts = "-m 'not models'"
 
 [tool.uv.sources]
-bs-roformer-infer = { git = "https://github.com/openmirlab/bs-roformer-infer", rev = "c2bbac922fc693e470d0d29e0b1fc346bf050afc" }
-melband-roformer-infer = { git = "https://github.com/openmirlab/melband-roformer-infer", rev = "6dc16e6433e4b7c18f9598b37404b050c0e3791f" }
+bs-roformer-infer = { url = "https://github.com/openmirlab/bs-roformer-infer/archive/c2bbac922fc693e470d0d29e0b1fc346bf050afc.tar.gz" }
+melband-roformer-infer = { url = "https://github.com/openmirlab/melband-roformer-infer/archive/6dc16e6433e4b7c18f9598b37404b050c0e3791f.tar.gz" }

@@ -17,7 +17,8 @@ from mel_band_roformer import MelBandRoformer
 from mel_band_roformer import demix_track as demix_track_melband
 from ml_collections import ConfigDict
 
-from . import weights
+from . import progress, weights
+from .audio import SAMPLE_RATE
 
 
 class _Loader(yaml.SafeLoader):
@@ -63,14 +64,18 @@ class Ensemble:
     def separate(self, wave: torch.Tensor) -> dict[str, torch.Tensor]:
         """Separate `wave` (2, samples) and return {stem name: wave}."""
 
-        def run(demix, pair):
+        def run(demix, pair, name):
             config, model = pair
-            output, _ = demix(config, model, wave, self.device)
+            chunk_size = getattr(config.inference, "chunk_size", None) or config.audio.chunk_size
+            calls = progress.chunks(wave.shape[1], chunk_size, config.inference.num_overlap)
+            work = progress.RATES[name] * wave.shape[1] / SAMPLE_RATE
+            with progress.track(model, calls, work):
+                output, _ = demix(config, model, wave, self.device)
             return {name.lower(): torch.from_numpy(x.copy()) for name, x in output.items()}
 
-        six = run(demix_track, self.six_stems)
+        six = run(demix_track, self.six_stems, "bs-roformer")
         stems = {name: six[name] for name in ("drums", "bass", "piano")}
-        stems["vocals"] = run(demix_track_melband, self.vocals)["vocals"]
-        stems["guitar"] = run(demix_track_melband, self.guitar)["guitar"]
+        stems["vocals"] = run(demix_track_melband, self.vocals, "vocals")["vocals"]
+        stems["guitar"] = run(demix_track_melband, self.guitar, "guitar")["guitar"]
         stems["other"] = wave - sum(stems.values())
         return stems

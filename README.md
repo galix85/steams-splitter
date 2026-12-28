@@ -27,11 +27,8 @@ You do not need to install anything first, and you do not need to type any comma
 3. The page opens in your browser. Drop a song on it and click **Separate**. A bar shows
    the progress and the time left.
 
-When it finishes you can play the tracks, mute or solo them, open the drums into pieces
-and download any track. **Open folder** shows the WAV files, in `output/<song name>/`
-inside the project folder, or in the folder you picked with **Save to another folder** (the page
-remembers it until you close the program). A copy of each song you add is kept in `data/input/`. Keep the
-command window open while you use the page; close it to quit.
+Keep the command window open while you use the page; close it to quit.
+[Using the page](#using-the-page) shows each screen.
 
 **The first time**, your computer warns you because the file was downloaded from the
 internet. Only allow it with a copy downloaded from this repository.
@@ -48,6 +45,51 @@ The first time also needs an internet connection and patience: about 1 GB of dis
 program (installed inside the project folder, with [uv](https://docs.astral.sh/uv/)),
 then about 2.5 GB of models when you separate your first song. After that it works
 offline. A 4-minute song takes about 15 minutes on an Apple M1 at best quality.
+
+## Using the page
+
+The page is served by your own computer: nothing is uploaded to the internet. The
+screenshots use a made-up demo song.
+
+### 1. Choose a song
+
+![Start screen with a song chosen and the expected time](docs/screenshots/1-choose.png)
+
+- Drop a WAV, MP3, FLAC or M4A file on the box, or click **Choose file**.
+- **Best quality** uses the RoFormer models. **Fast** uses Demucs: much quicker, lower
+  quality.
+- **Split the drums** also separates kick, snare, toms, hi-hat and cymbals.
+- The line below says how long it should take on an Apple M1. It is missing if your
+  browser cannot read the file (for example Apple Lossless in Chrome).
+- **Save to another folder** opens your system's folder window. The page then shows the
+  full path, with **Change** and **Use default**. The choice lasts until you close the
+  program.
+- Click **Separate**.
+
+### 2. Wait
+
+![Progress bar with the percentage and the time left](docs/screenshots/2-progress.png)
+
+The bar shows how much is done and the time left, measured on your computer. The first
+time, it also shows the download of each model. **Cancel** stops the separation.
+
+### 3. Listen and save
+
+![Results with one row per track and the drum pieces shown](docs/screenshots/3-results.png)
+
+- **Play** starts all the tracks together; the bar above them moves through the song.
+- On each track, **M** mutes it, **S** plays it alone (solo) and the slider sets its
+  volume. These only change what you hear, not the saved files.
+- **Show pieces** replaces the whole drum track with its pieces.
+- **WAV** downloads that track. **Open folder** shows all of them.
+- **New song** starts again.
+
+The WAV files are in `output/<song name>/` inside the project folder, or in the folder
+you picked. A copy of each song you add is kept in `data/input/`. Songs with the same
+name get a number, so nothing is overwritten.
+
+While you listen, the tracks are held in memory: about 1 GB for a 4-minute song with the
+drum pieces. The page has been tested in Chrome, not yet in Safari.
 
 ## From the terminal
 

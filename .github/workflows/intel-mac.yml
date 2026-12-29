@@ -1,0 +1,18 @@
+# Installs on a real Intel Mac and separates a short clip with the fast model.
+name: Intel Mac
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-15-intel
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip3 install --break-system-packages uv==0.14.0
+      - run: python3 -m uv sync --frozen --python 3.11
+      - run: python3 -m uv run --frozen pytest
+      - run: |
+          python3 -m uv run --frozen python -c "import sys; sys.path.insert(0, 'scripts'); from synthetic_audio import write; from pathlib import Path; write(Path('clip'), duration=5.0)"
+          python3 -m uv run --frozen separate clip/mix.wav -o out --model htdemucs_6s --drums
+          cat out/mix/report.txt

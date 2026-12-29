@@ -1,5 +1,7 @@
 """Device selection: CUDA, Apple Silicon (MPS) or CPU."""
 
+import platform
+
 import torch
 
 OPTIONS = ("auto", "cuda", "mps", "cpu")
@@ -9,7 +11,8 @@ def available(name: str) -> bool:
     if name == "cuda":
         return torch.cuda.is_available()
     if name == "mps":
-        return torch.backends.mps.is_available()
+        # Intel Macs stop at PyTorch 2.2, whose MPS cannot run these models
+        return platform.machine() == "arm64" and torch.backends.mps.is_available()
     return name == "cpu"
 
 

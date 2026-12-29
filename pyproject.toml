@@ -39,6 +39,18 @@ testpaths = ["tests"]
 markers = ["models: uses the real models (downloads weights, slow)"]
 addopts = "-m 'not models'"
 
+[tool.uv]
+# Intel Macs: newer releases of these have no ready-made build for them, and compiling
+# them needs tools that most computers do not have. sphn is a demucs dependency that
+# the parts of demucs used here never import
+override-dependencies = [
+    "sphn>=0.1.12 ; sys_platform != 'darwin' or platform_machine != 'x86_64'",
+]
+constraint-dependencies = [
+    "llvmlite<0.46 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+    "numba<0.63 ; sys_platform == 'darwin' and platform_machine == 'x86_64'",
+]
+
 [tool.uv.sources]
 bs-roformer-infer = { url = "https://github.com/openmirlab/bs-roformer-infer/archive/c2bbac922fc693e470d0d29e0b1fc346bf050afc.tar.gz" }
 melband-roformer-infer = { url = "https://github.com/openmirlab/melband-roformer-infer/archive/6dc16e6433e4b7c18f9598b37404b050c0e3791f.tar.gz" }

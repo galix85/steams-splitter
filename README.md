@@ -82,11 +82,25 @@ time, it also shows the download of each model. **Cancel** stops the separation.
   volume. These only change what you hear, not the saved files.
 - **Show pieces** replaces the whole drum track with its pieces.
 - **WAV** downloads that track. **Open folder** shows all of them.
-- **New song** starts again.
+- **New song**, or **← Back**, returns to the first screen. The files stay saved.
 
 The WAV files are in `output/<song name>/` inside the project folder, or in the folder
 you picked. A copy of each song you add is kept in `data/input/`. Songs with the same
 name get a number, so nothing is overwritten.
+
+### Logs
+
+Every run, from the page or the terminal, writes a file in `logs/` inside the project
+folder: the date, your system, whether it used the graphics card, the song's file name,
+the mode and algorithms, how long each step took, the result (OK, FAILED or
+CANCELLED) and any error. The logs stay on your computer.
+Your home folder is written as `~`; check the song names before you share a log.
+
+### Report
+
+Each song's folder also gets a `report.txt`, next to the tracks: the result (OK, FAILED
+with the reason, or CANCELLED), the date, the mode, the algorithms, whether it ran on the
+graphics card, how long it took, the tracks and the name of the log with the details.
 
 While you listen, the tracks are held in memory: about 1 GB for a 4-minute song with the
 drum pieces. The page has been tested in Chrome, not yet in Safari.
@@ -263,5 +277,7 @@ uv run pytest -m models    # with the real models (downloads weights)
 | `src/separator/roformer.py` | The `best` preset |
 | `src/separator/drums.py` | Stage 2 |
 | `src/separator/weights.py` | Download and verification |
+| `src/separator/runlog.py` | One log file per run |
+| `src/separator/report.py` | The report next to each song's tracks |
 | `src/separator/device.py` | GPU or CPU selection |
 | `scripts/` | Test audio and measurements |

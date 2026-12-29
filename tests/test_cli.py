@@ -34,7 +34,7 @@ def test_output_one_folder_per_song(tmp_path, monkeypatch):
     assert cli.main([str(tmp_path / "track.flac"), "-o", str(tmp_path / "s"), "--compare"]) == 0
     for model in demix.MODELS:
         assert sorted(p.name for p in (tmp_path / "s" / "track" / model).iterdir()) == [
-            "other.wav", "vocals.wav"]
+            "other.wav", "report.txt", "vocals.wav"]
 
 
 def test_a_bad_input_does_not_stop_the_others(tmp_path, monkeypatch):

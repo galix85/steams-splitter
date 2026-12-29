@@ -61,6 +61,19 @@ def test_upload_separate_and_download(app):
     assert np.abs(data).max() < 1
 
 
+def test_the_log_says_how_each_run_ended(app, logs):
+    upload(app)
+    app.job.thread.join(timeout=30)
+    app.build = lambda *args: [sys.executable, "-c", "print('boom'); raise SystemExit(3)"]
+    upload(app)
+    app.job.thread.join(timeout=30)
+    first, second = sorted(logs.glob("*.log"))
+    assert "result from the page: OK (exit code 0)" in first.read_text()
+    assert "result from the page: FAILED (exit code 3)" in second.read_text() and "boom" in second.read_text()
+    # the second run crashed before writing its report: the server writes it
+    assert "FAILED" in (app.job.target / "report.txt").read_text()
+
+
 def test_second_upload_keeps_the_first(app):
     upload(app)
     app.job.thread.join(timeout=30)

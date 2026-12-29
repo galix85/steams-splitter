@@ -1,0 +1,16 @@
+# Installs on a real Windows machine. It has no graphics card: that part needs a PC
+# with an NVIDIA card and `uv run pytest tests/test_gpu.py`.
+name: Windows
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install uv==0.14.0
+      - run: uv sync --frozen
+      - run: uv run --frozen python -c "import torch; print(torch.__version__); assert torch.version.cuda"
+      - run: uv run --frozen pytest

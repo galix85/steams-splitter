@@ -38,8 +38,10 @@ internet. Only allow it with a copy downloaded from this repository.
 - Windows: unzip the whole folder first. In the "Windows protected your PC" box, click
   **More info > Run anyway**.
 
-**Windows has not been tested yet.** It also runs on the processor only, not on the
-graphics card, so best quality is very slow there: choose **Fast**.
+**Windows has not been tested on a real PC yet.** With an NVIDIA card it uses the card:
+it needs a recent NVIDIA driver and should work with GeForce GTX 16 / RTX 20 or newer.
+Without one it runs on the processor, where best quality is very slow: choose **Fast**.
+On Windows the first installation downloads about 2.3 GB more, for every PC.
 
 The first time also needs an internet connection and patience: about 1 GB of disk for the
 program (installed inside the project folder, with [uv](https://docs.astral.sh/uv/)),
@@ -218,8 +220,11 @@ on an Apple M1, `best` takes about 3 s per second of audio and the drum pieces a
 ## Hardware
 
 Uses an NVIDIA GPU (CUDA) or Apple Silicon (MPS) if present; otherwise, the CPU. It
-has only been tested on a Mac with Apple Silicon. On Windows, the PyTorch build this
-project installs does not include CUDA, so it will use the CPU.
+has only been run on a Mac with Apple Silicon. On 64-bit Windows the project installs
+the CUDA build of PyTorch (from download.pytorch.org); a card too old for it falls back
+to the CPU. AMD and Intel graphics cards are not used. To check that an NVIDIA card is
+really used: `uv run pytest tests/test_gpu.py`. If a card runs out of memory, use the
+command line with `--device cpu`.
 
 ## Models and licenses
 

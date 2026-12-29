@@ -39,6 +39,13 @@ testpaths = ["tests"]
 markers = ["models: uses the real models (downloads weights, slow)"]
 addopts = "-m 'not models'"
 
+# PyPI only has processor-only PyTorch for Windows: take the CUDA build from PyTorch
+[[tool.uv.index]]
+name = "pytorch-cuda"
+url = "https://download.pytorch.org/whl/cu132"
+explicit = true
+
 [tool.uv.sources]
+torch = [{ index = "pytorch-cuda", marker = "sys_platform == 'win32' and platform_machine == 'AMD64'" }]
 bs-roformer-infer = { url = "https://github.com/openmirlab/bs-roformer-infer/archive/c2bbac922fc693e470d0d29e0b1fc346bf050afc.tar.gz" }
 melband-roformer-infer = { url = "https://github.com/openmirlab/melband-roformer-infer/archive/6dc16e6433e4b7c18f9598b37404b050c0e3791f.tar.gz" }

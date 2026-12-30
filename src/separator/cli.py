@@ -9,7 +9,21 @@ from pathlib import Path
 # Must be set before importing torch
 os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
 
-from . import __version__, audio, demix, device, drums, drums_dsp, progress, weights  # noqa: E402
+from . import __version__, audio, demix, device, drums, drums_dsp, progress, report, runlog, weights  # noqa: E402
+
+
+def _drum_method(args) -> str | None:
+    return args.drum_method if args.drums or args.drum_method == "dsp" else None
+
+
+def _describe(args) -> str:
+    """What the log says about the run."""
+    models = demix.MODELS if args.compare else (args.model,)
+    drum = _drum_method(args)
+    used = [*models, *([drum] if drum else [])]
+    return (f"songs: {', '.join(s.name for s in args.songs)} | model: {', '.join(models)} | "
+            f"algorithm: {'; '.join(a for m in used for a in report.ALGORITHMS[m])} | "
+            f"drums: {drum or 'not split'}")
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -38,7 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _process(song, target, model_name, model, drum_separator, chosen_device, args) -> None:
+def _process(song, target, model_name, model, drum_separator, chosen_device, args) -> dict:
     wave = audio.load(song)
     progress.start(wave.shape[1] / audio.SAMPLE_RATE, model_name, drum_separator is not None)
     start = time.perf_counter()
@@ -46,16 +60,21 @@ def _process(song, target, model_name, model, drum_separator, chosen_device, arg
     for name, stem in stems.items():
         audio.save(stem, target / f"{name}.wav")
     seconds = wave.shape[1] / audio.SAMPLE_RATE
-    print(f"  {target}: {seconds:.1f} s of audio in {time.perf_counter() - start:.1f} s "
+    facts = {"length": seconds, "stems_seconds": time.perf_counter() - start,
+             "tracks": list(stems)}
+    print(f"  {target}: {seconds:.1f} s of audio in {facts['stems_seconds']:.1f} s "
           f"({chosen_device})")
 
     if drum_separator is None:
-        return
+        return facts
     start = time.perf_counter()
     folder = target / ("drums_dsp" if args.drum_method == "dsp" else "drums")
-    for name, piece in drum_separator(stems["drums"]).items():
+    pieces = drum_separator(stems["drums"])
+    for name, piece in pieces.items():
         audio.save(piece, folder / f"{name}.wav")
-    print(f"  {folder}: drums separated in {time.perf_counter() - start:.1f} s")
+    facts |= {"drums_seconds": time.perf_counter() - start, "pieces": list(pieces)}
+    print(f"  {folder}: drums separated in {facts['drums_seconds']:.1f} s")
+    return facts
 
 
 def _drum_separator(args, chosen_device):
@@ -84,7 +103,24 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Error: {error}", file=sys.stderr)
         return 2
 
+    log = runlog.new_path()
+    with runlog.record(log, chosen_device, _describe(args)):
+        code = _run(args, chosen_device, log)
+        runlog.write(log, "result: OK" if code == 0 else "result: FAILED")
+    return code
+
+
+def _run(args, chosen_device, log) -> int:
     selected = demix.MODELS if args.compare else (args.model,)
+    # the songs that still have no report, by the folder it goes in
+    pending = {(args.output / s.stem / (m if args.compare else "")): (m, s)
+               for m in selected for s in args.songs}
+
+    def summarize(target, result, **facts):
+        model_name, song = pending.pop(target)
+        report.write(target, song.name, result, model_name, _drum_method(args), log,
+                     device=chosen_device, **facts)
+
     failures = 0
     try:
         drum_separator = _drum_separator(args, chosen_device)
@@ -95,11 +131,18 @@ def main(argv: list[str] | None = None) -> int:
                 if args.compare:
                     target = target / model_name
                 try:
-                    _process(song, target, model_name, model, drum_separator, chosen_device, args)
+                    facts = _process(song, target, model_name, model, drum_separator,
+                                     chosen_device, args)
+                    summarize(target, "OK", **facts)
                 except audio.AudioError as error:
                     print(f"Error: {error}", file=sys.stderr)
+                    summarize(target, "FAILED", reason=str(error))
                     failures += 1
-    except (OSError, weights.IntegrityError) as error:
+    except BaseException as error:
+        for target in list(pending):
+            summarize(target, "FAILED", reason=str(error) or type(error).__name__)
+        if not isinstance(error, (OSError, weights.IntegrityError)):
+            raise
         print(f"Error: {error}", file=sys.stderr)
         return 1
     return 1 if failures else 0

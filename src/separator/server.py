@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import soundfile
 
-from . import audio
+from . import audio, report, runlog
 
 PAGE = Path(__file__).with_name("ui.html")
 MODELS = {"best": "best", "fast": "htdemucs_6s"}
@@ -83,7 +83,7 @@ def choose_folder() -> Path | None:
 
 class Job:
     def __init__(self, song: Path, output: Path, model: str, drums: bool, build=command):
-        self.song, self.drums = song, drums
+        self.song, self.model, self.drums = song, model, drums
         self.target = output / song.stem
         self.seconds = None
         self.stage, self.error = "stems", None
@@ -94,11 +94,13 @@ class Job:
         self.first = self.last = None  # (time, work done) at the first and latest chunk
         self.download = None
         self.log: deque[str] = deque(maxlen=15)
+        self.log_file = runlog.new_path()  # the command line writes it; we add how it ended
         self.process = subprocess.Popen(
             build(song, output, model, drums), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             encoding="utf-8", errors="replace",
             env={**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1",
-                 "SEPARATOR_PROGRESS": "1"})
+                 "SEPARATOR_PROGRESS": "1",
+                 "SEPARATOR_LOG": str(self.log_file)})
         self.thread = threading.Thread(target=self._follow, daemon=True)
         self.thread.start()
 
@@ -127,6 +129,14 @@ class Job:
         except Exception as error:  # the page must always learn how the job ended
             self.stage, self.error = "failed", str(error)
         self.finished = time.time()
+        word = {"done": "OK", "failed": "FAILED", "cancelled": "CANCELLED"}[self.stage]
+        ended = f"result from the page: {word} (exit code {code}) after {self.finished - self.started:.1f} s"
+        # a cancelled or crashed command line could not write its report
+        if self.stage == "cancelled" or (code and not (self.target / report.NAME).exists()):
+            report.write(self.target, self.song.name, word, self.model,
+                         "htroformer" if self.drums else None, self.log_file)
+        # a crash can end the command line before it writes what happened
+        runlog.write(self.log_file, f"{ended}\n{self.error}" if self.error else ended)
 
     def _progress(self, words: list[str]) -> None:
         if words[0] == "@total":

@@ -68,6 +68,7 @@ input{accent-color:#f2b544}
 </section>
 
 <section id="results" hidden style="display:flex;flex-direction:column;gap:10px">
+  <div><button id="back" class="link">← Back</button></div>
   <div class="row">
     <button id="play" class="primary" disabled style="width:100px">Loading</button>
     <div style="flex:1"><strong id="songName"></strong><div class="muted" id="clock"></div></div>
@@ -154,7 +155,7 @@ $("separate").onclick = async () => {
 };
 $("cancel").onclick = () => post("/api/cancel");
 $("open").onclick = () => post("/api/open");
-$("again").onclick = () => { pause(); clear(); show("start"); };
+$("back").onclick = $("again").onclick = () => { pause(); clear(); show("start"); };
 
 function render(job) {
   clearTimeout(timer);

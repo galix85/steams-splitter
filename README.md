@@ -232,9 +232,10 @@ on an Apple M1, `best` takes about 3 s per second of audio and the drum pieces a
 ## Hardware
 
 Uses an NVIDIA GPU (CUDA) or Apple Silicon (MPS) if present; otherwise, the CPU. **Intel
-Macs use the CPU**, so best quality is very slow there: choose **Fast**. The Intel version
-has only been tried with Rosetta on an Apple Silicon Mac, not yet on a real Intel Mac.
-The rest has only been tested on a Mac with Apple Silicon. On Windows, the PyTorch build this
+Macs use the CPU**, so best quality is very slow there: choose **Fast**. On an Intel Mac, the
+installation, the tests and the fast model with drum pieces have run on a GitHub
+machine; best quality has only been tried with Rosetta. Everything else has only been
+tested on a Mac with Apple Silicon. On Windows, the PyTorch build this
 project installs does not include CUDA, so it will use the CPU.
 
 ## Models and licenses

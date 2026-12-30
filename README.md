@@ -60,6 +60,9 @@ screenshots use a made-up demo song.
 - Drop a WAV, MP3, FLAC or M4A file on the box, or click **Choose file**.
 - **Best quality** uses the RoFormer models. **Fast** uses Demucs: much quicker, lower
   quality.
+- On a computer without a supported graphics card, the page says so and starts with
+  **Fast** selected and the drums not split. The time estimates are only shown on a Mac
+  with Apple Silicon.
 - **Split the drums** also separates kick, snare, toms, hi-hat and cymbals.
 - The line below says how long it should take on an Apple M1. It is missing if your
   browser cannot read the file (for example Apple Lossless in Chrome).

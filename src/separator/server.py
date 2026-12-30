@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 import soundfile
 
-from . import audio, report, runlog
+from . import audio, device, report, runlog
 
 PAGE = Path(__file__).with_name("ui.html")
 MODELS = {"best": "best", "fast": "htdemucs_6s"}
@@ -82,7 +82,10 @@ def choose_folder() -> Path | None:
 
 
 class Job:
-    def __init__(self, song: Path, output: Path, model: str, drums: bool, build=command):
+    def __init__(self, song: Path, output: Path, model: str, drums: bool, build=command,
+                 m1_speed=True):
+        # whether an Apple M1 is a fair guess of the speed before it has been measured
+        self.m1_speed = m1_speed
         self.song, self.model, self.drums = song, model, drums
         self.target = output / song.stem
         self.seconds = None
@@ -152,12 +155,13 @@ class Job:
         """Fraction done and seconds left, at the speed seen so far on this computer."""
         if not self.total or not self.first:
             return None, None
-        speed = 1.0  # work per second: 1 is an Apple M1
+        fraction = min(self.done / self.total, 1.0)
+        speed = 1.0 if self.m1_speed else None  # work per second: 1 is an Apple M1
         # measured between chunks, so a slow chunk does not inflate the time left meanwhile
         (since, done), (until, latest) = self.first, self.last
         if latest > done and until > since:
             speed = (latest - done) / (until - since)
-        return min(self.done / self.total, 1.0), max(self.total - self.done, 0) / speed
+        return fraction, max(self.total - self.done, 0) / speed if speed else None
 
     def _previews(self) -> list[dict]:
         """Write 16-bit FLAC copies, light enough for the browser to play together."""
@@ -206,6 +210,7 @@ class Server(ThreadingHTTPServer):
         self.default_output = output
         self.choose_folder = choose_folder
         self.token = secrets.token_urlsafe(24)
+        self.device = device.choose()  # the page suggests other options without a GPU
         self.job: Job | None = None
         self.lock = threading.Lock()
 
@@ -251,6 +256,7 @@ class Handler(BaseHTTPRequestHandler):
         job = self.server.job
         if path == "/":
             page = PAGE.read_text(encoding="utf-8").replace("__TOKEN__", self.server.token)
+            page = page.replace("__DEVICE__", self.server.device)
             return self._send(200, page.encode(), "text/html; charset=utf-8")
         if path == "/api/job":
             return self._json(job.status() if job else {"stage": "idle"})
@@ -328,7 +334,8 @@ class Handler(BaseHTTPRequestHandler):
                 song.unlink()
                 return self._json({"error": "The upload was interrupted."}, 400)
             self.server.job = Job(song, self.server.output, MODELS[quality],
-                                  query.get("drums", ["0"])[0] == "1", self.server.build)
+                                  query.get("drums", ["0"])[0] == "1", self.server.build,
+                                  self.server.device == "mps")
         self._json(self.server.job.status())
 
 

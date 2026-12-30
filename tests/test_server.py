@@ -108,3 +108,18 @@ def test_chosen_folder_receives_the_tracks_without_replacing(app, tmp_path):
     assert (chosen / "My song (2)" / "vocals.wav").exists()
     reply = json.loads(request(app, "/api/folder?default=1", b"", {"X-Token": app.token})[1])
     assert reply["custom"] is False
+
+
+def test_the_page_knows_the_device(app):
+    app.device = "cpu"
+    assert b'const DEVICE = "cpu"' in request(app, "/")[1]
+
+
+@pytest.mark.parametrize("m1_speed,left", [(True, 3.0), (False, None)])
+def test_no_time_left_is_guessed_without_a_gpu(tmp_path, m1_speed, left):
+    job = server.Job(tmp_path / "a.wav", tmp_path, "best", False,
+                     lambda *args: [sys.executable, "-c", ""], m1_speed)
+    job.thread.join(timeout=30)
+    job._progress(["@total", "4.0", "1.0"])
+    job._progress(["@done", "1.0"])
+    assert job._estimate() == (0.25, left)

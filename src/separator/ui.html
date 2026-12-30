@@ -42,6 +42,11 @@ input{accent-color:#f2b544}
     <button id="choose">Choose file</button>
     <input id="file" type="file" accept=".wav,.mp3,.flac,.m4a" hidden>
   </div>
+  <p id="noGpu" class="card" style="margin:0;border:1px solid #f2b544" hidden>
+    <strong>This computer has no supported graphics card</strong>, so separating is slow.
+    <strong>Fast</strong> without splitting the drums is selected. Best quality and the drum
+    pieces still work, but they can take a very long time.
+  </p>
   <div class="card row">
     <strong id="chosen" style="flex:1">No song chosen</strong>
     <label><input type="radio" name="quality" value="best" checked> Best quality</label>
@@ -84,6 +89,7 @@ input{accent-color:#f2b544}
 </main>
 <script>
 const TOKEN = "__TOKEN__";
+const DEVICE = "__DEVICE__";  // mps (Apple), cuda (NVIDIA) or cpu
 const $ = id => document.getElementById(id);
 const NAMES = {vocals:"Vocals", drums:"Drums", bass:"Bass", guitar:"Guitar", piano:"Piano", other:"Other",
   kick:"Kick", snare:"Snare", toms:"Toms", hihat:"Hi-hat", cymbals:"Cymbals"};
@@ -114,7 +120,8 @@ function choose(chosen) {
 function estimate() {
   const best = document.querySelector("[name=quality]:checked").value === "best";
   const work = duration * ((best ? 3.16 : 0.15) + ($("drums").checked ? 0.8 : 0));
-  $("estimate").hidden = !duration;
+  // the times were measured on an Apple M1: they say nothing about other computers
+  $("estimate").hidden = !duration || DEVICE !== "mps";
   $("estimate").textContent = `This ${time(duration)} song takes ${about(work)} on an Apple M1.`;
 }
 const about = s => s < 45 ? "less than a minute" : s < 90 ? "about a minute" : `about ${Math.round(s / 60)} minutes`;
@@ -168,11 +175,12 @@ function render(job) {
     if (percent === null || job.stage === "previews") $("bar").removeAttribute("value");
     else $("bar").value = job.fraction;
     if (job.stage === "previews") $("left").textContent = "Almost done";
-    else if (percent !== null) $("left").textContent = `${percent}% · ${about(job.left)} left`;
+    else if (percent !== null) $("left").textContent =
+      job.left === null ? `${percent}%` : `${percent}% · ${about(job.left)} left`;
     else {
       $("step").textContent = job.download !== null
         ? `Downloading a model, only the first time: ${job.download}%` : "Loading the models";
-      $("left").textContent = job.expected
+      $("left").textContent = job.expected && DEVICE === "mps"
         ? `This ${time(job.seconds)} song takes ${about(job.expected)} on an Apple M1` : "";
     }
     $("elapsed").textContent = `${time(job.elapsed)} so far`;
@@ -310,6 +318,11 @@ setInterval(() => {
   $("seek").value = at / length * 1000;
   if (playing && at >= length) pause();
 }, 250);
+if (DEVICE === "cpu") {
+  $("noGpu").hidden = false;
+  document.querySelector("[name=quality][value=fast]").checked = true;
+  $("drums").checked = false;
+}
 fetch("/api/folder").then(r => r.json()).then(folder);
 poll();
 </script>
